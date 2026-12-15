@@ -1,0 +1,20 @@
+services:
+  load-analyzer:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      APP_NAME: "Website Load & Performance Analyzer"
+      DATABASE_URL: "sqlite:////app/data/benchmarks.db"
+      MAX_REQUESTS_LIMIT: "5000"
+      MAX_CONCURRENCY_LIMIT: "200"
+      MAX_TIMEOUT_SECONDS: "30.0"
+      ALLOW_PRIVATE_TARGETS: "false"
+    volumes:
+      - analyzer_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  analyzer_data:

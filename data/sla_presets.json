@@ -1,0 +1,47 @@
+[
+  {
+    "id": "fast-local-demo",
+    "label": "Fast Local Target (/demo-target)",
+    "description": "Low-latency local ASGI endpoint for baseline throughput verification.",
+    "target_url": "/demo-target",
+    "method": "GET",
+    "total_requests": 100,
+    "concurrency": 20,
+    "timeout_seconds": 5.0,
+    "sla": {
+      "max_p95_ms": 100.0,
+      "max_error_rate_pct": 0.0,
+      "min_rps": 50.0
+    }
+  },
+  {
+    "id": "tail-latency-demo",
+    "label": "Tail-Latency Target (/demo-slow)",
+    "description": "Simulates p95/p99 tail-latency spikes across concurrent requests.",
+    "target_url": "/demo-slow",
+    "method": "GET",
+    "total_requests": 40,
+    "concurrency": 10,
+    "timeout_seconds": 5.0,
+    "sla": {
+      "max_p95_ms": 140.0,
+      "max_error_rate_pct": 1.0,
+      "min_rps": 20.0
+    }
+  },
+  {
+    "id": "error-budget-demo",
+    "label": "Error Budget Stress (/demo-target?fail_rate=0.15)",
+    "description": "Exercises SLA error-rate failure detection with controlled 503 responses.",
+    "target_url": "/demo-target?fail_rate=0.15",
+    "method": "GET",
+    "total_requests": 40,
+    "concurrency": 10,
+    "timeout_seconds": 5.0,
+    "sla": {
+      "max_p95_ms": 150.0,
+      "max_error_rate_pct": 5.0,
+      "min_rps": 20.0
+    }
+  }
+]

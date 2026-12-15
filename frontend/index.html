@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Website Load &amp; Performance Analyzer</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">PERF</span>
+        <div>
+          <h1>Website Load &amp; Performance Analyzer</h1>
+          <p class="subtitle">Async Concurrency Engine &bull; Tail Latency (p50/p95/p99) &bull; SLA Gate</p>
+        </div>
+      </div>
+      <div class="health-pill" id="health-pill">
+        <span class="dot"></span>
+        <span id="health-text">Checking engine...</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="grid-layout">
+      <!-- Load Test Configurator -->
+      <div class="card configurator-card">
+        <div class="card-header">
+          <h2>Load Test Configurator</h2>
+          <span class="tag">SSRF Protected</span>
+        </div>
+
+        <div class="preset-bar">
+          <span class="preset-label">Quick Presets:</span>
+          <div id="preset-buttons" class="preset-buttons"></div>
+        </div>
+
+        <form id="benchmark-form" class="form-grid">
+          <div class="field field-wide">
+            <label for="run-name">Benchmark Name</label>
+            <input id="run-name" name="name" type="text" value="Local Demo Baseline" maxlength="120" required />
+          </div>
+
+          <div class="field field-method">
+            <label for="http-method">Method</label>
+            <select id="http-method" name="method">
+              <option value="GET" selected>GET</option>
+              <option value="POST">POST</option>
+              <option value="PUT">PUT</option>
+              <option value="PATCH">PATCH</option>
+              <option value="DELETE">DELETE</option>
+              <option value="HEAD">HEAD</option>
+              <option value="OPTIONS">OPTIONS</option>
+            </select>
+          </div>
+
+          <div class="field field-url">
+            <label for="target-url">Target URL or Safe Local Path</label>
+            <input
+              id="target-url"
+              name="target_url"
+              type="text"
+              value="/demo-target"
+              placeholder="/demo-target or https://example.com"
+              required
+            />
+          </div>
+
+          <div class="field">
+            <label for="total-requests">Total Requests</label>
+            <input id="total-requests" name="total_requests" type="number" min="1" max="5000" value="60" required />
+          </div>
+
+          <div class="field">
+            <label for="concurrency">Concurrency</label>
+            <input id="concurrency" name="concurrency" type="number" min="1" max="200" value="15" required />
+          </div>
+
+          <div class="field">
+            <label for="timeout-seconds">Timeout (s)</label>
+            <input id="timeout-seconds" name="timeout_seconds" type="number" min="0.1" max="30" step="0.1" value="5.0" required />
+          </div>
+
+          <div class="sla-group field-wide">
+            <div class="sla-title">SLA Acceptance Thresholds</div>
+            <div class="sla-inputs">
+              <div class="field">
+                <label for="sla-p95">Max p95 (ms)</label>
+                <input id="sla-p95" name="max_p95_ms" type="number" min="1" max="60000" step="1" value="150" required />
+              </div>
+              <div class="field">
+                <label for="sla-err">Max Error (%)</label>
+                <input id="sla-err" name="max_error_rate_pct" type="number" min="0" max="100" step="0.1" value="5" required />
+              </div>
+              <div class="field">
+                <label for="sla-rps">Min RPS</label>
+                <input id="sla-rps" name="min_rps" type="number" min="0" max="1000000" step="1" value="20" required />
+              </div>
+            </div>
+          </div>
+
+          <details class="advanced-panel field-wide">
+            <summary>Optional Headers &amp; Payload</summary>
+            <div class="advanced-body">
+              <div class="field">
+                <label for="custom-headers">Headers (JSON object)</label>
+                <textarea id="custom-headers" rows="2" placeholder='{"Accept": "application/json"}'></textarea>
+              </div>
+              <div class="field">
+                <label for="request-body">Request Body (raw text / JSON)</label>
+                <textarea id="request-body" rows="2" placeholder='{"ping": "load-test"}'></textarea>
+              </div>
+            </div>
+          </details>
+
+          <div id="form-error" class="alert-error hidden field-wide" role="alert"></div>
+
+          <div class="actions field-wide">
+            <button type="submit" id="run-btn" class="btn btn-primary">
+              <span id="run-btn-label">Run Benchmark</span>
+            </button>
+            <span class="hint">Built-in targets: <code>/demo-target</code>, <code>/demo-slow</code></span>
+          </div>
+        </form>
+      </div>
+
+      <!-- Active Run Results Panel -->
+      <div class="card results-card">
+        <div class="card-header">
+          <div>
+            <h2 id="active-run-title">Benchmark Results</h2>
+            <p id="active-run-meta" class="muted">Run a benchmark or select one from history.</p>
+          </div>
+          <div class="export-bar" id="export-bar">
+            <span id="sla-badge" class="sla-badge sla-neutral">NO RUN</span>
+            <button type="button" class="btn btn-secondary btn-sm" data-export="json" disabled>JSON</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-export="csv" disabled>CSV</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-export="markdown" disabled>Markdown</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="preview-md-btn" disabled>Preview MD</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <span class="kpi-label">Throughput</span>
+            <strong class="kpi-value" id="kpi-rps">—</strong>
+            <span class="kpi-sub">req/sec</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">p50 Latency</span>
+            <strong class="kpi-value" id="kpi-p50">—</strong>
+            <span class="kpi-sub">median ms</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">p95 Latency</span>
+            <strong class="kpi-value" id="kpi-p95">—</strong>
+            <span class="kpi-sub">tail ms</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">p99 Latency</span>
+            <strong class="kpi-value" id="kpi-p99">—</strong>
+            <span class="kpi-sub">extreme tail ms</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">Error Rate</span>
+            <strong class="kpi-value" id="kpi-err">—</strong>
+            <span class="kpi-sub" id="kpi-err-sub">0 / 0 errors</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">Total Duration</span>
+            <strong class="kpi-value" id="kpi-duration">—</strong>
+            <span class="kpi-sub">wall-clock ms</span>
+          </div>
+        </div>
+
+        <div class="sub-panels">
+          <div class="sub-panel">
+            <h3>Latency Percentile Profile (ms)</h3>
+            <div id="latency-bars" class="latency-bars">
+              <p class="muted">Awaiting benchmark telemetry...</p>
+            </div>
+          </div>
+
+          <div class="sub-panel">
+            <h3>SLA Gate &amp; Status Codes</h3>
+            <ul id="sla-checks-list" class="sla-list">
+              <li class="muted">No SLA checks evaluated yet.</li>
+            </ul>
+            <div id="status-pills" class="status-pills"></div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="metrics-table">
+            <thead>
+              <tr>
+                <th>Completed</th>
+                <th>Min (ms)</th>
+                <th>Avg (ms)</th>
+                <th>p50 (ms)</th>
+                <th>p95 (ms)</th>
+                <th>p99 (ms)</th>
+                <th>Max (ms)</th>
+                <th>RPS</th>
+                <th>Error %</th>
+              </tr>
+            </thead>
+            <tbody id="results-table-body">
+              <tr>
+                <td colspan="9" class="muted center">No benchmark selected.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Persisted Run History -->
+    <section class="card history-card">
+      <div class="card-header">
+        <div>
+          <h2>Run History</h2>
+          <p class="muted">Persisted in SQLite &mdash; click any row to inspect or export.</p>
+        </div>
+        <button type="button" id="refresh-history-btn" class="btn btn-secondary btn-sm">Refresh</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Target</th>
+              <th>Load</th>
+              <th>RPS</th>
+              <th>p50 / p95 / p99 (ms)</th>
+              <th>Error %</th>
+              <th>SLA</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="history-table-body">
+            <tr>
+              <td colspan="9" class="muted center">Loading run history...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Markdown Preview Modal -->
+  <div id="md-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="md-modal-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="md-modal-title">Markdown Performance Report</h3>
+        <button type="button" id="close-md-modal" class="btn btn-secondary btn-sm">Close</button>
+      </div>
+      <pre id="md-preview-body" class="md-preview"></pre>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
